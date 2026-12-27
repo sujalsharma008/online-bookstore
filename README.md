@@ -1,42 +1,149 @@
-# LG6 – Online Bookstore API
+<div align="center">
 
-RESTful API built with Node.js, Express, MongoDB, Mongoose, JWT, and bcryptjs.
+# 📚 Online Bookstore
 
-## Business Rules
-- **Access Rule:** Only the `admin` role can add (and update/delete) books.
-- **Data Rule:** Order `quantity` cannot exceed the book's available `stock` (enforced atomically on order creation).
-- **Limit Rule:** An order can be cancelled only before shipping (`status === 'pending'`). Cancelling restores the book stock.
+**A backend that sells books without overselling them.**
 
-## Setup
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Configure `.env` with your `PORT`, `MONGO_URI`, `JWT_SECRET`, and `ADMIN_KEY` (copy `.env.example`).
-3. Start the server:
-   ```bash
-   npm run dev
-   ```
+![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-000000?logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)
+![JWT](https://img.shields.io/badge/Auth-JWT-orange)
+![Tests](https://img.shields.io/badge/tests-48%20requests%20%7C%2050%20checks-brightgreen)
 
-## API Endpoints
+BDF Group Project · LG6 · Brief 41
 
-| Method | Endpoint | Auth / Role | Description |
-| :--- | :--- | :--- | :--- |
-| POST | `/api/auth/register` | Public | Register a new user (`customer`, or `admin` with `adminKey`) |
-| POST | `/api/auth/login` | Public | Login and receive a JWT token |
-| GET | `/api/books` | Authenticated | List all books |
-| GET | `/api/books/:id` | Authenticated | Get a single book |
-| POST | `/api/books` | Admin | Add a new book (**Access Rule**) |
-| PUT | `/api/books/:id` | Admin | Update a book |
-| DELETE | `/api/books/:id` | Admin | Delete a book |
-| POST | `/api/orders` | Authenticated | Place an order (**Data Rule**) |
-| GET | `/api/orders` | Authenticated | Admin: all orders; Customer: own orders |
-| GET | `/api/orders/:id` | Owner / Admin | Get a specific order |
-| PATCH | `/api/orders/:id/cancel` | Owner / Admin | Cancel before shipping (**Limit Rule**) |
-| PATCH | `/api/orders/:id/status` | Admin | Move status `pending` → `shipped` → `delivered`, or `pending` → `cancelled` |
+[The three promises](#-the-three-promises) · [Run it](#-run-it) · [API](#-api) · [Tests](#-tests) · [Team](#-team)
 
-## Postman Tests
-1. Start the server.
-2. In Postman, import `postman/bookstore.postman_collection.json`.
-3. Set the collection variable `adminKey` to the `ADMIN_KEY` in your `.env`.
-4. Run the whole collection in order.
+</div>
+
+---
+
+## 🤝 The three promises
+
+| Promise | In plain words | If someone breaks it |
+| :--- | :--- | :---: |
+| 🔐 **Access** | Only the admin adds books | `403` |
+| 📦 **Data** | You cannot order more copies than we have | `400` |
+| 🚚 **Limit** | Once shipped, an order cannot be cancelled | `400` |
+
+## 🗺️ Life of an order
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending : order placed, stock goes down
+    pending --> shipped : admin ships
+    shipped --> delivered : admin delivers
+    pending --> cancelled : cancelled, stock comes back
+    delivered --> [*]
+    cancelled --> [*]
+```
+
+## 🔄 Life of a request
+
+```mermaid
+flowchart LR
+    A[Client] --> B[Route]
+    B --> C{Token valid?}
+    C -- no --> X[401 or 403]
+    C -- yes --> D{Role allowed?}
+    D -- no --> Y[403]
+    D -- yes --> E[Controller]
+    E --> F[(MongoDB)]
+```
+
+The role step applies only to admin routes. Register and login need no token.
+
+## ⚡ Run it
+
+You need Node.js and MongoDB running on your computer.
+
+```bash
+git clone https://github.com/sujalsharma008/online-bookstore.git
+cd online-bookstore
+npm install
+```
+
+Copy `.env.example` to `.env`, set your own secrets, then start:
+
+```bash
+npm run dev
+```
+
+| Variable | Used for |
+| :--- | :--- |
+| `PORT` | Server port (3000) |
+| `MONGO_URI` | Database address |
+| `JWT_SECRET` | Signing login tokens |
+| `ADMIN_KEY` | Needed to register an admin |
+
+## 🔌 API
+
+Send the token as `Authorization: Bearer <token>`.
+
+<details>
+<summary><b>Accounts</b></summary>
+
+| Method | Path | Who |
+| :--- | :--- | :--- |
+| POST | `/api/auth/register` | Anyone |
+| POST | `/api/auth/login` | Anyone |
+
+</details>
+
+<details>
+<summary><b>Books</b></summary>
+
+| Method | Path | Who |
+| :--- | :--- | :--- |
+| GET | `/api/books` · `/api/books/:id` | Logged in |
+| POST | `/api/books` | Admin |
+| PUT · DELETE | `/api/books/:id` | Admin |
+
+</details>
+
+<details>
+<summary><b>Orders</b></summary>
+
+| Method | Path | Who |
+| :--- | :--- | :--- |
+| POST · GET | `/api/orders` | Logged in |
+| GET | `/api/orders/:id` | Owner or admin |
+| PATCH | `/api/orders/:id/cancel` | Owner or admin |
+| PATCH | `/api/orders/:id/status` | Admin |
+
+</details>
+
+### Try it
+
+```json
+POST /api/orders
+{ "bookId": "PASTE_A_BOOK_ID", "quantity": 2 }
+```
+
+## 🧪 Tests
+
+With the server running:
+
+```bash
+npx newman@6.2.1 run postman/bookstore.postman_collection.json
+```
+
+The collection's `adminKey` variable must match `ADMIN_KEY` in your `.env`. It can also be imported into Postman and run there.
+
+## 👥 Team
+
+| | Member | Built |
+| :---: | :--- | :--- |
+| 1️⃣ | **S. Amrutha** | Server, database, user model, registration |
+| 2️⃣ | **Tatipally Nithika** | Login and token |
+| 3️⃣ | **Ronda Teja Sree** | Auth middleware, Access rule |
+| 4️⃣ | **Sujal Sharma** | Books and orders CRUD, Limit rule |
+| 5️⃣ | **Vinit Kumar Nayak** | Validation, errors, tests, README, Data rule |
+
+Guided by **Mr. Joel Prashanth. D**, Assistant Professor
+
+## 🔭 Next steps
+
+- Use database transactions for orders
+- Allow several books in one order
+- Add search, pagination and a web page
