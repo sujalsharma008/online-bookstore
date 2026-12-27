@@ -1,7 +1,7 @@
 const Book = require('../models/Book');
 const Order = require('../models/Order');
 
-// POST /api/orders
+// POST /api/orders (Enforces Data Rule: quantity cannot exceed stock)
 const createOrder = async (req, res, next) => {
   try {
     const { bookId, quantity } = req.body;
@@ -13,7 +13,14 @@ const createOrder = async (req, res, next) => {
       });
     }
 
-    const parsedQty = Number(quantity);
+    // Must be a real number (rejects true, "2", null)
+    const parsedQty = quantity;
+    if (!Number.isInteger(parsedQty) || parsedQty <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Quantity must be a positive integer.',
+      });
+    }
 
     const existingBook = await Book.findById(bookId);
     if (!existingBook) {
@@ -23,12 +30,19 @@ const createOrder = async (req, res, next) => {
       });
     }
 
-    // Reduce the stock by the ordered quantity
-    const updatedBook = await Book.findByIdAndUpdate(
-      bookId,
+    // Atomic decrement with stock guard (Data Rule)
+    const updatedBook = await Book.findOneAndUpdate(
+      { _id: bookId, stock: { $gte: parsedQty } },
       { $inc: { stock: -parsedQty } },
       { new: true }
     );
+
+    if (!updatedBook) {
+      return res.status(400).json({
+        success: false,
+        message: `Order quantity (${parsedQty}) exceeds available stock (${existingBook.stock}).`,
+      });
+    }
 
     const totalPrice = updatedBook.price * parsedQty;
 
