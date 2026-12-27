@@ -1,4 +1,4 @@
-# LG6 – Brief 41: Online Bookstore API
+# LG6 – Online Bookstore API
 
 RESTful API built with Node.js, Express, MongoDB, Mongoose, JWT, and bcryptjs.
 
